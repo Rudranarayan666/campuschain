@@ -1,0 +1,32 @@
+{
+  "name": "campuschain",
+  "version": "1.0.0",
+  "description": "Blockchain-based fintech university ecosystem on Polygon",
+  "private": true,
+  "workspaces": [
+    "frontend",
+    "backend",
+    "contracts"
+  ],
+  "scripts": {
+    "setup": "npm install",
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:backend": "cd backend && npm run dev",
+    "dev:contracts": "cd contracts && npx hardhat node",
+    "build": "npm --workspaces run build",
+    "test": "npm --workspaces run test",
+    "deploy:contracts": "cd contracts && npx hardhat run scripts/deploy.ts --network mumbai"
+  },
+  "keywords": [
+    "blockchain",
+    "fintech",
+    "polygon",
+    "university",
+    "ethereum"
+  ],
+  "author": "CampusChain",
+  "license": "MIT",
+  "dependencies": {
+    "pdf-parse": "^2.4.5"
+  }
+}
