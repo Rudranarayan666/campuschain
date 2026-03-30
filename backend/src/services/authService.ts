@@ -93,8 +93,8 @@ export const registerUser = async (
 
     const token = jwt.sign(
       { id: user.id, email: user.email, role: user.role },
-      JWT_SECRET,
-      { expiresIn: JWT_EXPIRY }
+      JWT_SECRET as jwt.Secret,
+      { expiresIn: JWT_EXPIRY } as any
     )
 
     const { passwordHash: _, ...userWithoutPassword } = user
@@ -122,8 +122,8 @@ export const loginUser = async (
 
     const token = jwt.sign(
       { id: user.id, email: user.email, role: user.role },
-      JWT_SECRET,
-      { expiresIn: JWT_EXPIRY }
+      JWT_SECRET as jwt.Secret,
+      { expiresIn: JWT_EXPIRY } as any
     )
 
     console.log('[CampusChain] User logged in:', email)

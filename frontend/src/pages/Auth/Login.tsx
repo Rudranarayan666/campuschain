@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Shield, GraduationCap, Store, UserPlus } from 'lucide-react'
+import { authApi } from '../../services/api'
 
 type UserRole = 'student' | 'admin' | 'vendor' | null
 
@@ -16,11 +17,22 @@ export default function Login() {
     if (!role) return
 
     setLoading(true)
-    // Simulating backend auth
-    setTimeout(() => {
+    try {
+      const response = await authApi.login({ email, password })
+      const { token, user } = response.data
+      
+      localStorage.setItem('token', token)
+      localStorage.setItem('user', JSON.stringify(user))
+      
+      // Redirect based on actual role from backend
+      const targetRole = user.role.toLowerCase()
+      navigate(`/${targetRole}`)
+    } catch (error: any) {
+      console.error('Login failed:', error)
+      alert(error.response?.data?.error || 'Authentication Failed')
+    } finally {
       setLoading(false)
-      navigate(`/${role}`)
-    }, 1200)
+    }
   }
 
   return (

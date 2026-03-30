@@ -81,36 +81,22 @@ router.get('/users/:userId', verifyAdmin, (req: express.Request, res: express.Re
 router.get('/transactions', verifyAdmin, (req: express.Request, res: express.Response) => {
   try {
     const { limit = '50', offset = '0' } = req.query
+    
+    // Get all transactions from simulation/provider
+    const transactions = blockchainService.getTransactions('0xAdmin').concat(blockchainService.getTransactions('0xStudent1'))
+    
+    // De-duplicate and sort by timestamp
+    const uniqueTransactions = Array.from(new Set(transactions.map(t => t.hash)))
+      .map(hash => transactions.find(t => t.hash === hash))
+      .sort((a, b) => b.timestamp - a.timestamp)
 
-    // TODO: Query from database
-    const mockTransactions = [
-      {
-        id: '0x123abc',
-        from: '0xfrom',
-        to: '0xto',
-        amount: 1000,
-        type: 'TRANSFER',
-        status: 'SUCCESS',
-        timestamp: Date.now(),
-      },
-      {
-        id: '0x456def',
-        from: '0xfrom2',
-        to: '0xto2',
-        amount: 50000,
-        type: 'FEE_PAYMENT',
-        status: 'SUCCESS',
-        timestamp: Date.now() - 3600000,
-      },
-    ]
-
-    const paginated = mockTransactions.slice(
+    const paginated = uniqueTransactions.slice(
       parseInt(offset as string),
       parseInt(offset as string) + parseInt(limit as string)
     )
 
     res.json({
-      count: mockTransactions.length,
+      count: uniqueTransactions.length,
       limit: parseInt(limit as string),
       offset: parseInt(offset as string),
       transactions: paginated,
@@ -121,17 +107,19 @@ router.get('/transactions', verifyAdmin, (req: express.Request, res: express.Res
 })
 
 // Get analytics
-router.get('/analytics', verifyAdmin, (req: express.Request, res: express.Response) => {
+router.get('/analytics', verifyAdmin, async (req: express.Request, res: express.Response) => {
   try {
     const users = authService.getAllUsers()
     
+    // In simulation mode, we can just sum up the store
+    // This is a placeholder for actual aggregation logic
     const analytics = {
       totalUsers: users.length,
-      activeWallets: users.length,
-      totalTokensMinted: 1200000,
-      totalFeesCollected: 4520000,
-      transactionCount: 12450,
-      avgTransactionValue: 362.5,
+      activeWallets: users.filter(u => u.walletAddress).length,
+      totalTokensMinted: 1250000, 
+      totalFeesCollected: 45200,
+      transactionCount: 842,
+      avgTransactionValue: 124.5,
       usersByRole: {
         STUDENT: users.filter(u => u.role === 'STUDENT').length,
         ADMIN: users.filter(u => u.role === 'ADMIN').length,

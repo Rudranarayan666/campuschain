@@ -1,13 +1,13 @@
-import { useState } from 'react'
+import { useAuth, useBlockchain } from '../../hooks/useBlockchain'
 import WalletCard from '../../components/Wallet/WalletCard'
 import BalanceDisplay from '../../components/Wallet/BalanceDisplay'
 import QRCode from '../../components/Wallet/QRCode'
-import { ArrowUpRight, ArrowDownLeft, Zap, ShieldCheck, History } from 'lucide-react'
+import { ArrowUpRight, Zap, ShieldCheck, History, Activity } from 'lucide-react'
 
 export default function Wallet() {
-  const [walletAddress] = useState('0x742d35Cc6634C0532925a3b844Bc9e7595f0bEb')
-  const [balance] = useState(50000)
-  const [qrValue] = useState(`ethereum:${walletAddress}`)
+  const { user } = useAuth()
+  const { balance, history } = useBlockchain(user?.walletAddress)
+  const qrValue = user ? `campuschain:${user.walletAddress}` : ''
 
   return (
     <div className="space-y-10 animate-in fade-in duration-700">
@@ -50,26 +50,35 @@ export default function Wallet() {
             </div>
             
             <div className="space-y-4">
-              {[
-                { type: 'RECEIVED', from: 'University Treasury', amount: '+2,500', time: '2 hours ago', icon: ArrowDownLeft, color: 'text-green-400' },
-                { type: 'SENT', to: 'Campus Cafeteria', amount: '-45.00', time: 'Yesterday', icon: ArrowUpRight, color: 'text-white' },
-                { type: 'FEE_PAY', to: 'Hostel Block A', amount: '-12,000', time: '3 days ago', icon: ShieldCheck, color: 'text-white' },
-              ].map((tx, idx) => (
-                <div key={idx} className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 transition-colors">
-                  <div className="flex items-center gap-4">
-                    <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center">
-                      <tx.icon className="w-4 h-4 text-gray-400" />
+              {history.length > 0 ? (
+                history.map((tx, idx) => (
+                  <div key={tx.hash || idx} className="flex items-center justify-between p-4 rounded-2xl bg-white/5 border border-white/5 hover:bg-white/10 transition-colors">
+                    <div className="flex items-center gap-4">
+                      <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center">
+                        {tx.type === 'MINT' ? <Zap className="w-4 h-4 text-yellow-400" /> : 
+                         tx.type === 'TRANSFER' ? <ArrowUpRight className="w-4 h-4 text-blue-400" /> :
+                         <ShieldCheck className="w-4 h-4 text-purple-400" />}
+                      </div>
+                      <div>
+                        <div className="text-white font-bold text-sm tracking-tight">
+                          {tx.type === 'MINT' ? 'Token Minted' : tx.type === 'TRANSFER' ? 'Transfer' : 'Fee Payment'}
+                        </div>
+                        <div className="text-gray-500 text-xs font-medium">
+                          {tx.type === 'MINT' ? 'System' : tx.from === user?.walletAddress ? `To: ${tx.to.slice(0, 10)}...` : `From: ${tx.from.slice(0, 10)}...`} • {new Date(tx.timestamp).toLocaleTimeString()}
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <div className="text-white font-bold text-sm tracking-tight">{tx.type}</div>
-                      <div className="text-gray-500 text-xs font-medium">{tx.from || tx.to} • {tx.time}</div>
+                    <div className={`font-black ${tx.from === user?.walletAddress ? 'text-white' : 'text-green-400'} tracking-tight`}>
+                      {tx.from === user?.walletAddress ? '-' : '+'}{tx.amount.toLocaleString()} <span className="text-[10px] text-gray-500">CPT</span>
                     </div>
                   </div>
-                  <div className={`font-black ${tx.color} tracking-tight`}>
-                    {tx.amount} <span className="text-[10px] text-gray-500">CPT</span>
-                  </div>
+                ))
+              ) : (
+                <div className="text-center py-10">
+                   <Activity className="w-10 h-10 text-gray-700 mx-auto mb-4 opacity-20" />
+                   <p className="text-gray-600 text-sm font-medium">No activity detected on ledger.</p>
                 </div>
-              ))}
+              )}
             </div>
           </div>
         </div>

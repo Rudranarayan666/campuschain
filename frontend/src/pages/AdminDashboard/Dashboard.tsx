@@ -1,24 +1,56 @@
-import { useState } from 'react'
-import { Activity, CreditCard, Users, TrendingUp, CheckCircle, Clock, Zap, Coins, ArrowUpRight } from 'lucide-react'
+import { useState, useEffect } from 'react'
+import { Activity, CreditCard, Users, TrendingUp, CheckCircle, Zap, Coins, ArrowUpRight } from 'lucide-react'
+import { adminApi, walletApi } from '../../services/api'
 
 export default function Dashboard() {
   const [mintAmount, setMintAmount] = useState('')
   const [loading, setLoading] = useState(false)
+  const [statsData, setStatsData] = useState<any>(null)
+  const [transactions, setTransactions] = useState<any[]>([])
+
+  const fetchData = async () => {
+    try {
+      const [statsRes, txRes] = await Promise.all([
+        adminApi.getStats(),
+        walletApi.getHistory('0xAdmin'), // Admin sees all in simulation
+      ])
+      setStatsData(statsRes.data)
+      setTransactions(txRes.data.transactions)
+    } catch (error) {
+      console.error('Failed to fetch admin data:', error)
+    }
+  }
+
+  useEffect(() => {
+    fetchData()
+    const interval = setInterval(fetchData, 10000)
+    return () => clearInterval(interval)
+  }, [])
 
   const handleMint = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
-    setTimeout(() => {
-      setLoading(false)
+    try {
+      await adminApi.mint({ 
+        recipient: '0xStudent1', // For demo, always mint to student
+        amount: parseInt(mintAmount) 
+      })
       setMintAmount('')
-    }, 1500)
+      fetchData()
+      alert('Minting successful! Tokens added to Student Wallet.')
+    } catch (error) {
+      console.error('Minting failed:', error)
+      alert('Minting failed. Check logs.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   const stats = [
-    { label: 'Total Ecosystem Users', value: '2,547', change: '+12.5%', icon: Users, color: 'text-cyber-cyan' },
-    { label: 'Active Web3 Wallets', value: '1,894', change: '+8.2%', icon: Activity, color: 'text-neon-purple' },
-    { label: 'Circulating Supply', value: '1.2M CPT', change: '+5.1%', icon: Coins, color: 'text-yellow-400' },
-    { label: 'Protocol Revenue', value: '₹45.2L', change: '+15.4%', icon: TrendingUp, color: 'text-green-400' },
+    { label: 'Total Ecosystem Users', value: statsData?.totalUsers || '...', change: '+12.5%', icon: Users, color: 'text-cyber-cyan' },
+    { label: 'Active Web3 Wallets', value: statsData?.activeWallets || '...', change: '+8.2%', icon: Activity, color: 'text-neon-purple' },
+    { label: 'Circulating Supply', value: `${(statsData?.totalTokensMinted / 1000000).toFixed(1)}M CPT` || '...', change: '+5.1%', icon: Coins, color: 'text-yellow-400' },
+    { label: 'Protocol Revenue', value: statsData?.totalFeesCollected ? `₹${(statsData.totalFeesCollected / 100).toFixed(1)}L` : '...', change: '+15.4%', icon: TrendingUp, color: 'text-green-400' },
   ]
 
   return (
@@ -134,39 +166,41 @@ export default function Dashboard() {
                        </tr>
                     </thead>
                     <tbody className="divide-y divide-white/5">
-                       {[
-                         { user: 'Roll#2022001', type: 'Semester Fee', amount: '50,000', status: 'SUCCESS', time: '2m ago' },
-                         { user: 'Roll#2022045', type: 'Eco Reward', amount: '500', status: 'SUCCESS', time: '12m ago' },
-                         { user: 'Roll#2022089', type: 'Library Access', amount: '50', status: 'SUCCESS', time: '1h ago' },
-                         { user: 'POS_TERMINAL_01', type: 'Canteen Settlement', amount: '8,400', status: 'PENDING', time: 'Just now' },
-                         { user: 'ALUMNI_DAO', type: 'Proposal Funding', amount: '100,000', status: 'SUCCESS', time: '4h ago' },
-                       ].map((tx, idx) => (
-                         <tr key={idx} className="group hover:bg-white/5 transition-colors">
-                            <td className="py-6 px-4">
-                               <div className="text-white font-bold text-sm tracking-tight">{tx.user}</div>
-                            </td>
-                            <td className="py-6 px-4">
-                               <span className="bg-white/5 px-3 py-1 rounded-full text-[10px] font-black text-gray-400 uppercase tracking-tighter border border-white/5">
-                                  {tx.type}
-                               </span>
-                            </td>
-                            <td className="py-6 px-4 font-mono text-sm text-cyber-cyan font-bold">{tx.amount} CPT</td>
-                            <td className="py-6 px-4">
-                               <div className="flex items-center gap-2">
-                                  {tx.status === 'SUCCESS' ? (
-                                    <CheckCircle className="w-3 h-3 text-green-400" />
-                                  ) : (
-                                    <Clock className="w-3 h-3 text-yellow-400 animate-pulse" />
-                                  )}
-                                  <span className={`text-[10px] font-black ${tx.status === 'SUCCESS' ? 'text-green-400' : 'text-yellow-400'}`}>
-                                     {tx.status}
+                        {transactions.length > 0 ? (
+                          transactions.map((tx, idx) => (
+                            <tr key={tx.hash || idx} className="group hover:bg-white/5 transition-colors">
+                               <td className="py-6 px-4">
+                                  <div className="text-white font-bold text-sm tracking-tight">
+                                    {tx.from === '0x0000000000000000000000000000000000000000' ? 'SYSTEM' : tx.from.slice(0, 10)}...
+                                  </div>
+                               </td>
+                               <td className="py-6 px-4">
+                                  <span className="bg-white/5 px-3 py-1 rounded-full text-[10px] font-black text-gray-400 uppercase tracking-tighter border border-white/5">
+                                     {tx.type}
                                   </span>
-                               </div>
+                               </td>
+                               <td className="py-6 px-4 font-mono text-sm text-cyber-cyan font-bold">{tx.amount.toLocaleString()} CPT</td>
+                               <td className="py-6 px-4">
+                                  <div className="flex items-center gap-2">
+                                     <CheckCircle className="w-3 h-3 text-green-400" />
+                                     <span className={`text-[10px] font-black text-green-400`}>
+                                        SUCCESS
+                                     </span>
+                                  </div>
+                               </td>
+                               <td className="py-6 px-4 text-right text-gray-500 text-[10px] font-mono">
+                                 {new Date(tx.timestamp).toLocaleTimeString()}
+                               </td>
+                            </tr>
+                          ))
+                        ) : (
+                          <tr>
+                            <td colSpan={5} className="py-10 text-center text-gray-600 text-sm font-medium">
+                              No system activity detected on ledger.
                             </td>
-                            <td className="py-6 px-4 text-right text-gray-500 text-[10px] font-mono">{tx.time}</td>
-                         </tr>
-                       ))}
-                    </tbody>
+                          </tr>
+                        )}
+                     </tbody>
                  </table>
               </div>
            </div>

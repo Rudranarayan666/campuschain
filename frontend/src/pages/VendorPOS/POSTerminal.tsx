@@ -1,23 +1,45 @@
 import { useState } from 'react'
 import { Scan, CreditCard, Banknote, History, ExternalLink, Zap, ShieldCheck, ArrowRight, User, Terminal } from 'lucide-react'
+import { walletApi } from '../../services/api'
+import { useAuth, useBlockchain } from '../../hooks/useBlockchain'
 
 export default function POSTerminal() {
+  const { user } = useAuth()
+  const { balance, history, refresh } = useBlockchain(user?.walletAddress)
   const [amount, setAmount] = useState('')
   const [loading, setLoading] = useState(false)
   const [isSuccess, setIsSuccess] = useState(false)
 
   const handleScan = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (!amount || !user) return
+
     setLoading(true)
     setIsSuccess(false)
-    // TODO: Call contract payment function
-    setTimeout(() => {
+    try {
+      await walletApi.transfer({
+        to: user.walletAddress,
+        amount: parseFloat(amount)
+      })
+      
       setLoading(false)
       setIsSuccess(true)
       setAmount('')
+      refresh()
       setTimeout(() => setIsSuccess(false), 3000)
-    }, 1500)
+    } catch (error) {
+      console.error('Payment failed:', error)
+      alert('Payment failed. Ensure student has sufficient balance.')
+      setLoading(false)
+    }
   }
+
+  const stats = [
+    { label: 'Cycle Transmissions', value: history.length.toString(), icon: Terminal, color: 'text-blue-400' },
+    { label: 'Vault Balance', value: `${balance.toLocaleString()} CPT`, icon: CreditCard, color: 'text-green-400' },
+    { label: 'Network Royalty', value: '2.5%', icon: Zap, color: 'text-neon-purple' },
+    { label: 'Merchant Yield', value: `₹${(balance / 10).toLocaleString()}`, icon: Banknote, color: 'text-yellow-400' },
+  ]
 
   return (
     <div className="max-w-6xl mx-auto space-y-10 animate-in fade-in duration-700">
@@ -113,7 +135,7 @@ export default function POSTerminal() {
                           </div>
                           <div>
                              <div className="text-[10px] font-black text-gray-600 uppercase tracking-widest">Active session</div>
-                             <div className="text-white font-bold">Standard Guest</div>
+                             <div className="text-white font-bold">{user?.name || 'Standard Guest'}</div>
                           </div>
                        </div>
                        <div className="bg-black/20 p-6 rounded-3xl border border-white/5 flex items-center gap-4">
@@ -169,12 +191,7 @@ export default function POSTerminal() {
               </div>
 
               <div className="grid md:grid-cols-4 gap-6">
-                 {[
-                   { label: 'Cycle Transmissions', value: '247', icon: Terminal, color: 'text-blue-400' },
-                   { label: 'Gross Volume', value: '₹2.4L', icon: CreditCard, color: 'text-green-400' },
-                   { label: 'Network Royalty', value: '2.4%', icon: Zap, color: 'text-neon-purple' },
-                   { label: 'Merchant Yield', value: '₹5.8K', icon: Banknote, color: 'text-yellow-400' },
-                 ].map((stat, idx) => (
+                 {stats.map((stat, idx) => (
                     <div key={idx} className="p-6 rounded-[32px] bg-white/5 border border-white/5 hover:bg-white/10 transition-all group">
                        <div className={`w-10 h-10 rounded-2xl bg-black/20 flex items-center justify-center mb-4 border border-white/5 ${stat.color} group-hover:scale-110 transition-transform`}>
                           <stat.icon className="w-5 h-5" />
